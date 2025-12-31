@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>둘이 쓰는 공부앱</title>
+  <style>
+    :root { --b:#e5e7eb; --fg:#111827; --mut:#6b7280; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; color: var(--fg); background: #fff; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    .card { border: 1px solid var(--b); border-radius: 14px; padding: 14px; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .sp { justify-content: space-between; }
+    button { border: 1px solid var(--b); background:#fff; border-radius: 10px; padding: 8px 10px; cursor:pointer; }
+    button:active { transform: translateY(1px); }
+    .pill { font-size: 12px; color: var(--mut); border:1px solid var(--b); padding: 3px 8px; border-radius: 999px; }
+    input[type="text"], textarea, select { width: 100%; border: 1px solid var(--b); border-radius: 10px; padding: 10px; font-size: 14px; }
+    textarea { min-height: 72px; resize: vertical; }
+    .grid2 { display:grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+    @media (max-width: 900px){ .grid2{ grid-template-columns: 1fr; } }
+    .subj { display:grid; grid-template-columns: 90px 1fr; gap: 10px; align-items:start; padding: 8px 0; border-top: 1px dashed var(--b); }
+    .subj:first-child { border-top: none; }
+    .label { font-weight: 700; }
+    .hint { color: var(--mut); font-size: 12px; }
+    .calendar { display:grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+    .cal-head { font-size: 12px; color: var(--mut); text-align:center; }
+    .day { border:1px solid var(--b); border-radius: 10px; padding: 8px 0; text-align:center; cursor:pointer; user-select:none; }
+    .day.off { opacity: 0.35; }
+    .day.today { outline: 2px solid #111827; }
+    .day.sel { background: #f3f4f6; }
+    .week { display:grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 10px; }
+    .wkcol { border:1px solid var(--b); border-radius: 12px; padding: 10px; }
+    .wkdate { font-weight: 700; font-size: 12px; margin-bottom: 6px; }
+    .wktext { font-size: 12px; white-space: pre-wrap; color:#111827; }
+    .wktext.mut { color: var(--mut); }
+    .thought { border-top: 1px dashed var(--b); padding-top: 10px; margin-top: 10px; }
+    .titem { border:1px solid var(--b); border-radius: 12px; padding: 10px; display:grid; gap:6px; }
+    .tmeta { display:flex; gap:8px; flex-wrap:wrap; font-size: 12px; color: var(--mut); }
+    .danger { border-color:#ef4444; color:#ef4444; }
+    .small { font-size: 12px; color: var(--mut); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="row sp">
+        <div class="row">
+          <button id="prevBtn">◀</button>
+          <div>
+            <div style="font-size:18px;font-weight:800" id="dateTitle">-</div>
+            <div class="small" id="roomInfo">방: -</div>
+          </div>
+          <button id="nextBtn">▶</button>
+          <button id="todayBtn" class="pill">오늘</button>
+        </div>
+
+        <div class="row">
+          <span class="pill" id="syncState">연결: -</span>
+          <button id="copyLinkBtn">방 링크 복사</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <!-- Left: Daily subjects -->
+      <div class="card">
+        <div class="row sp">
+          <div>
+            <div style="font-weight:800">오늘 공부</div>
+            <div class="hint">각 과목 옆에 “오늘 뭐 했는지”만 적어도 OK. 실시간 공유됨.</div>
+          </div>
+          <button id="clearTodayBtn" class="danger">오늘 내용 비우기</button>
+        </div>
+
+        <div id="subjects"></div>
+
+        <div class="thought">
+          <div style="font-weight:800; margin-bottom:6px;">생각 기록(과목 외)</div>
+          <div class="row" style="gap:8px;">
+            <select id="personSel" style="max-width:160px;">
+              <option value="p1">사람1</option>
+              <option value="p2">사람2</option>
+            </select>
+            <select id="catSel" style="max-width:170px;">
+              <option value="study">공부관련</option>
+              <option value="other">공부관련 아님</option>
+            </select>
+          </div>
+          <div style="margin-top:8px;">
+            <textarea id="thoughtText" placeholder="짧게 기록해도 OK"></textarea>
+            <div class="row sp" style="margin-top:8px;">
+              <div class="hint">추가하면 아래 목록에 쌓이고, 둘이 같이 봄.</div>
+              <button id="addThoughtBtn">기록 추가</button>
+            </div>
+          </div>
+
+          <div id="thoughtList" style="display:grid; gap:8px; margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- Right: Calendar + Weekly -->
+      <div class="card">
+        <div class="row sp">
+          <div>
+            <div style="font-weight:800">캘린더</div>
+            <div class="hint">원하는 날짜 클릭 → 그날로 이동</div>
+          </div>
+          <div class="row">
+            <button id="calPrevBtn">◀ 월</button>
+            <button id="calNextBtn">월 ▶</button>
+          </div>
+        </div>
+
+        <div class="calendar" id="calHead"></div>
+        <div class="calendar" id="calendar"></div>
+
+        <hr style="border:none;border-top:1px solid var(--b); margin:14px 0;">
+
+        <div class="row sp">
+          <div>
+            <div style="font-weight:800">일주일 요약(월~일)</div>
+            <div class="hint">과목별 작성한 날 수 + 7일 기록</div>
+          </div>
+        </div>
+
+        <div id="weekTotals" style="display:grid; gap:8px; margin-top:10px;"></div>
+        <div id="weekGrid" class="week"></div>
+      </div>
+    </div>
+
+    <div class="card small">
+      팁) URL 뒤에 <b>#방이름</b>을 붙이면 그 방에서만 공유돼요. 예: <code>index.html#studyroom</code>
+    </div>
+  </div>
+
+  <!-- Firebase (compat CDN: index.html 단독에 편함) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    /***********************
+     * 0) Firebase config 넣기
+     ***********************/
+    const firebaseConfig = {
+      apiKey: "API_KEY",
+      authDomain: "PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://passed-81d83-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      projectId: "PROJECT_ID",
+      // (필요하면) storageBucket, messagingSenderId, appId...
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    /***********************
+     * 1) 기본 설정
+     ***********************/
+    const SUBJECTS = ["국어","수학","영어","탐1","탐2"];
+
+    // roomId: URL hash 기반
+    const roomId = (location.hash.replace("#","") || "default").trim();
+    const baseRef = db.ref(`rooms/${roomId}`);
+
+    const el = (id) => document.getElementById(id);
+
+    el("roomInfo").innerText = `방: ${roomId}`;
+    el("copyLinkBtn").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        el("copyLinkBtn").innerText = "복사됨!";
+        setTimeout(()=> el("copyLinkBtn").innerText = "방 링크 복사", 900);
+      } catch {
+        alert("복사 실패: 브라우저 권한을 확인해줘.");
+      }
+    };
+
+    // 연결 상태 표시
+    const connRef = db.ref(".info/connected");
+    connRef.on("value", snap => {
+      el("syncState").innerText = `연결: ${snap.val() ? "ON" : "OFF"}`;
+    });
+
+    /***********************
+     * 2) 날짜 유틸
+     ***********************/
+    const pad2 = (n)=> String(n).padStart(2,"0");
+    const toKey = (d)=> `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+    const fromKey = (k)=> {
+      const [y,m,dd] = k.split("-").map(Number);
+      return new Date(y, m-1, dd);
+    };
+    const fmtKorean = (d)=> {
+      const yo = ["일","월","화","수","목","금","토"][d.getDay()];
+      return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${yo})`;
+    };
+    const addDays = (d, n)=> {
+      const x = new Date(d);
+      x.setDate(x.getDate()+n);
+      return x;
+    };
+
+    // 주(월~일) 시작일(월) 구하기
+    const startOfWeekMon = (d)=> {
+      const x = new Date(d);
+      const day = x.getDay(); // 0=일
+      const diff = (day === 0) ? -6 : (1 - day);
+      x.setDate(x.getDate() + diff);
+      x.setHours(0,0,0,0);
+      return x;
+    };
+
+    /***********************
+     * 3) 상태: 선택된 날짜/캘린더 표시 월
+     ***********************/
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
+    let selectedDate = new Date(today);
+    let calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    /***********************
+     * 4) 과목 입력 UI 생성
+     ***********************/
+    function renderSubjects() {
+      const root = el("subjects");
+      root.innerHTML = "";
+      SUBJECTS.forEach(sub => {
+        const row = document.createElement("div");
+        row.className = "subj";
+        row.innerHTML = `
+          <div class="label">${sub}</div>
+          <div>
+            <input type="text" id="inp_${sub}" placeholder="오늘 뭐 했는지 (예: 문학 2강 + 오답)" />
+            <div class="hint" style="margin-top:6px;">자동 저장 + 실시간 공유</div>
+          </div>
+        `;
+        root.appendChild(row);
+      });
+    }
+    renderSubjects();
+
+    /***********************
+     * 5) DB 경로
+     ***********************/
+    const dayRef = (dateKey) => baseRef.child(`days/${dateKey}`);
+    const thoughtsRef = (dateKey) => baseRef.child(`thoughts/${dateKey}`); // 날짜별 생각 기록
+
+    /***********************
+     * 6) 날짜 이동 + 렌더링
+     ***********************/
+    let unsubDay = null;
+    let localWriting = new Set(); // 입력 중 충돌 방지(간단)
+
+    function setSelectedDate(d) {
+      selectedDate = new Date(d);
+      selectedDate.setHours(0,0,0,0);
+      updateDateHeader();
+      bindDayData();
+      renderCalendar();
+      renderWeekly();
+    }
+
+    function updateDateHeader() {
+      el("dateTitle").innerText = fmtKorean(selectedDate);
+    }
+
+    el("prevBtn").onclick = () => setSelectedDate(addDays(selectedDate, -1));
+    el("nextBtn").onclick = () => setSelectedDate(addDays(selectedDate, +1));
+    el("todayBtn").onclick = () => setSelectedDate(today);
+
+    /***********************
+     * 7) 오늘 과목 데이터 바인딩(실시간)
+     ***********************/
+    function bindDayData() {
+      const key = toKey(selectedDate);
+
+      // 이전 리스너 제거
+      if (unsubDay) unsubDay();
+      // 과목 리스너
+      const ref = dayRef(key);
+
+      const handler = ref.on("value", snap => {
+        const data = snap.val() || {};
+        SUBJECTS.forEach(sub => {
+          const input = el(`inp_${sub}`);
+          const val = (data.subjects && data.subjects[sub]) ? data.subjects[sub] : "";
+          // 내가 입력 중이 아니면 업데이트
+          if (!localWriting.has(sub) && input.value !== val) {
+            input.value = val;
+          }
+        });
+      });
+
+      unsubDay = () => ref.off("value", handler);
+
+      // 입력 이벤트 → DB 저장
+      SUBJECTS.forEach(sub => {
+        const input = el(`inp_${sub}`);
+        input.oninput = () => {
+          localWriting.add(sub);
+          const v = input.value;
+          // debounce 없이 set (MVP)
+          ref.child(`subjects/${sub}`).set(v);
+          // 짧게 잠금 해제
+          setTimeout(()=> localWriting.delete(sub), 250);
+        };
+      });
+
+      // 생각 기록 목록도 바인딩
+      bindThoughts(key);
+    }
+
+    /***********************
+     * 8) 오늘 내용 비우기
+     ***********************/
+    el("clearTodayBtn").onclick = () => {
+      if (!confirm("정말 오늘 과목 내용을 모두 비울까?")) return;
+      const key = toKey(selectedDate);
+      const ref = dayRef(key).child("subjects");
+      const empty = {};
+      SUBJECTS.forEach(s => empty[s] = "");
+      ref.set(empty);
+    };
+
+    /***********************
+     * 9) 생각 기록(사람/분류) + 목록
+     ***********************/
+    let unsubThoughts = null;
+
+    function bindThoughts(dateKey) {
+      if (unsubThoughts) unsubThoughts();
+
+      const ref = thoughtsRef(dateKey).child("items");
+      const handler = ref.on("value", snap => {
+        const obj = snap.val() || {};
+        // 최신순 정렬
+        const items = Object.entries(obj)
+          .map(([id, v]) => ({ id, ...v }))
+          .sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+
+        const root = el("thoughtList");
+        root.innerHTML = "";
+
+        if (items.length === 0) {
+          const p = document.createElement("div");
+          p.className = "hint";
+          p.innerText = "아직 기록이 없어요.";
+          root.appendChild(p);
+          return;
+        }
+
+        items.forEach(it => {
+          const div = document.createElement("div");
+          div.className = "titem";
+          const who = it.person === "p1" ? "사람1" : "사람2";
+          const cat = it.category === "study" ? "공부관련" : "공부관련 아님";
+          const time = it.createdAt ? new Date(it.createdAt).toLocaleString() : "";
+          div.innerHTML = `
+            <div class="tmeta">
+              <span class="pill">${who}</span>
+              <span class="pill">${cat}</span>
+              <span>${time}</span>
+            </div>
+            <div style="white-space:pre-wrap;">${escapeHtml(it.text || "")}</div>
+            <div class="row sp">
+              <span></span>
+              <button class="danger" data-del="${it.id}">삭제</button>
+            </div>
+          `;
+          root.appendChild(div);
+        });
+
+        root.querySelectorAll("button[data-del]").forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.getAttribute("data-del");
+            if (!confirm("삭제할까?")) return;
+            ref.child(id).remove();
+          };
+        });
+      });
+
+      unsubThoughts = () => ref.off("value", handler);
+    }
+
+    el("addThoughtBtn").onclick = () => {
+      const text = el("thoughtText").value.trim();
+      if (!text) return;
+
+      const dateKey = toKey(selectedDate);
+      const ref = thoughtsRef(dateKey).child("items").push();
+      ref.set({
+        text,
+        person: el("personSel").value,
+        category: el("catSel").value,
+        createdAt: Date.now()
+      });
+      el("thoughtText").value = "";
+    };
+
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    /***********************
+     * 10) 캘린더 렌더(월 단위)
+     ***********************/
+    function renderCalendar() {
+      // 헤더(요일)
+      const head = el("calHead");
+      head.innerHTML = "";
+      ["월","화","수","목","금","토","일"].forEach(w=>{
+        const d = document.createElement("div");
+        d.className = "cal-head";
+        d.innerText = w;
+        head.appendChild(d);
+      });
+
+      const root = el("calendar");
+      root.innerHTML = "";
+
+      const y = calMonth.getFullYear();
+      const m = calMonth.getMonth();
+      const first = new Date(y, m, 1);
+      const last = new Date(y, m+1, 0);
+
+      // 월요일 시작 정렬: firstDayIndex (0..6)
+      // JS getDay: 0일~6토, 우리는 월=0
+      const jsDay = first.getDay(); // 0일
+      const firstIdx = (jsDay === 0) ? 6 : jsDay - 1;
+
+      // 이전달 꼬리
+      const prevLast = new Date(y, m, 0);
+      for (let i=0; i<firstIdx; i++) {
+        const dayNum = prevLast.getDate() - (firstIdx - 1 - i);
+        const cell = makeDayCell(new Date(y, m-1, dayNum), true);
+        root.appendChild(cell);
+      }
+
+      // 이번달
+      for (let d=1; d<=last.getDate(); d++) {
+        const cellDate = new Date(y, m, d);
+        const cell = makeDayCell(cellDate, false);
+        root.appendChild(cell);
+      }
+
+      // 다음달 머리(총 6주 채우기)
+      const totalCells = root.children.length;
+      const need = (totalCells <= 35) ? (42 - totalCells) : (49 - totalCells);
+      for (let i=1; i<=need; i++) {
+        const cell = makeDayCell(new Date(y, m+1, i), true);
+        root.appendChild(cell);
+      }
+    }
+
+    function makeDayCell(date, offMonth) {
+      const div = document.createElement("div");
+      div.className = "day" + (offMonth ? " off" : "");
+      div.innerText = date.getDate();
+
+      const key = toKey(date);
+      if (toKey(today) === key) div.classList.add("today");
+      if (toKey(selectedDate) === key) div.classList.add("sel");
+
+      div.onclick = () => {
+        // 선택 시, 캘린더 월도 맞춰주기
+        calMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+        setSelectedDate(date);
+      };
+      return div;
+    }
+
+    el("calPrevBtn").onclick = () => {
+      calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()-1, 1);
+      renderCalendar();
+    };
+    el("calNextBtn").onclick = () => {
+      calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+1, 1);
+      renderCalendar();
+    };
+
+    /***********************
+     * 11) 주간 요약(월~일): 과목별 “작성한 날 수” + 7일 기록
+     ***********************/
+    let unsubWeek = null;
+
+    function renderWeekly() {
+      const start = startOfWeekMon(selectedDate);
+      const keys = [];
+      for (let i=0; i<7; i++) keys.push(toKey(addDays(start, i)));
+
+      // 이전 리스너 제거
+      if (unsubWeek) unsubWeek();
+
+      // 주간 데이터 한번에 가져오기(rooms/{room}/days 아래에서 키만 7개 read)
+      // RTDB는 멀티-get이 애매해서, 7개 리스너 대신 7개 once + 재렌더(간단 MVP)
+      // 실시간을 원하면 아래를 on("value")로 바꾸거나, days를 통째로 구독하고 필터링 가능.
+      let alive = true;
+      const load = async () => {
+        const dayData = {};
+        for (const k of keys) {
+          const snap = await dayRef(k).once("value");
+          dayData[k] = snap.val() || {};
+        }
+        if (!alive) return;
+        renderWeekFrom(dayData, start);
+      };
+
+      load();
+      // 선택 날짜 바뀌면 alive false 처리
+      unsubWeek = () => { alive = false; };
+    }
+
+    function renderWeekFrom(dayData, startDate) {
+      // 과목별 “작성한 날 수” 계산 (해당 과목 텍스트가 공백이 아니면 1일로 카운트)
+      const totals = {};
+      SUBJECTS.forEach(s => totals[s] = 0);
+
+      const keys = [];
+      for (let i=0; i<7; i++) keys.push(toKey(addDays(startDate, i)));
+
+      keys.forEach(k => {
+        const subjects = (dayData[k] && dayData[k].subjects) ? dayData[k].subjects : {};
+        SUBJECTS.forEach(s => {
+          const v = (subjects && subjects[s]) ? String(subjects[s]).trim() : "";
+          if (v) totals[s] += 1;
+        });
+      });
+
+      // 합계 표시
+      const totalsRoot = el("weekTotals");
+      totalsRoot.innerHTML = "";
+      SUBJECTS.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "row sp";
+        div.innerHTML = `<div><b>${s}</b> 작성한 날</div><div class="pill">${totals[s]} / 7</div>`;
+        totalsRoot.appendChild(div);
+      });
+
+      // 7일 * 과목 내용 표시(각 날짜 칼럼)
+      const grid = el("weekGrid");
+      grid.innerHTML = "";
+
+      keys.forEach((k, idx) => {
+        const d = addDays(startDate, idx);
+        const subjects = (dayData[k] && dayData[k].subjects) ? dayData[k].subjects : {};
+        const box = document.createElement("div");
+        box.className = "wkcol";
+        box.innerHTML = `<div class="wkdate">${(d.getMonth()+1)}/${d.getDate()}</div>`;
+
+        SUBJECTS.forEach(s => {
+          const v = (subjects && subjects[s]) ? String(subjects[s]).trim() : "";
+          const line = document.createElement("div");
+          line.className = "wktext" + (v ? "" : " mut");
+          line.innerText = v ? `${s}: ${v}` : `${s}: -`;
+          box.appendChild(line);
+        });
+
+        grid.appendChild(box);
+      });
+    }
+
+    /***********************
+     * 12) 최초 렌더
+     ***********************/
+    // 캘린더 월을 선택 날짜로 맞춤
+    calMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+    setSelectedDate(selectedDate);
+  </script>
+</body>
+</html>
